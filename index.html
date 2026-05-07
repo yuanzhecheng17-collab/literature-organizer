@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>文献归纳助手</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">L</div>
+          <div>
+            <h1>文献归纳助手</h1>
+            <p>导入、推荐、归类、导出</p>
+          </div>
+        </div>
+
+        <form class="project-form" id="projectForm">
+          <label for="projectName">项目名称</label>
+          <div class="inline-input">
+            <input id="projectName" name="projectName" type="text" placeholder="例如：肿瘤免疫治疗" autocomplete="off" required />
+            <button class="icon-button primary" type="submit" title="创建项目" aria-label="创建项目">
+              <i data-lucide="plus"></i>
+            </button>
+          </div>
+          <label for="projectKeywords">归纳关键词</label>
+          <textarea id="projectKeywords" name="projectKeywords" placeholder="用逗号分隔，例如：PD-1，免疫检查点，T cell"></textarea>
+        </form>
+
+        <div class="section-title">项目</div>
+        <nav class="project-list" id="projectList" aria-label="项目列表"></nav>
+      </aside>
+
+      <section class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">当前视图</p>
+            <h2 id="activeProjectTitle">待归纳文献</h2>
+          </div>
+          <div class="top-actions">
+            <button class="toolbar-button" id="autoSortButton" type="button" disabled>
+              <i data-lucide="wand-2"></i>
+              <span>重新自动归纳</span>
+            </button>
+            <button class="toolbar-button" id="translateAllButton" type="button" disabled>
+              <i data-lucide="languages"></i>
+              <span>翻译标题/关键词</span>
+            </button>
+            <button class="toolbar-button" id="exportExcelButton" type="button" disabled>
+              <i data-lucide="file-spreadsheet"></i>
+              <span>导出 Excel</span>
+            </button>
+            <button class="toolbar-button danger" id="clearProjectButton" type="button" disabled>
+              <i data-lucide="trash-2"></i>
+              <span>清空当前</span>
+            </button>
+            <button class="toolbar-button danger" id="deleteProjectButton" type="button" disabled>
+              <i data-lucide="folder-x"></i>
+              <span>删除项目</span>
+            </button>
+          </div>
+        </header>
+
+        <section class="rule-panel">
+          <div>
+            <h3>自动归纳规则</h3>
+            <p>可以不先创建项目就导入 PDF。没有可匹配项目时，系统会根据文献标题和关键词给出推荐项目名，之后可一键创建项目并归入。</p>
+          </div>
+          <div class="rule-editor">
+            <label for="activeProjectKeywords">当前项目关键词</label>
+            <textarea id="activeProjectKeywords" placeholder="选中项目后可编辑该项目的归纳关键词"></textarea>
+            <button class="toolbar-button primary" id="saveKeywordsButton" type="button" disabled>
+              <i data-lucide="save"></i>
+              <span>保存规则</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="upload-zone" id="dropZone">
+          <input id="pdfInput" type="file" accept="application/pdf,.pdf" multiple hidden />
+          <div class="upload-icon"><i data-lucide="file-up"></i></div>
+          <div>
+            <h3>导入文献 PDF</h3>
+            <p>可直接导入 PDF。已有项目时自动归纳到匹配项目；没有项目或无匹配时进入待归纳区并给出推荐项目名。</p>
+          </div>
+          <button class="primary-action" id="chooseFilesButton" type="button">
+            <i data-lucide="folder-open"></i>
+            <span>选择 PDF</span>
+          </button>
+        </section>
+
+        <section class="summary-grid" aria-label="项目统计">
+          <div class="metric">
+            <span>文献数量</span>
+            <strong id="paperCount">0</strong>
+          </div>
+          <div class="metric">
+            <span>最近日期</span>
+            <strong id="latestDate">-</strong>
+          </div>
+          <div class="metric wide">
+            <span>高频关键词</span>
+            <strong id="topKeywords">-</strong>
+          </div>
+        </section>
+
+        <section class="table-section">
+          <div class="table-header">
+            <div>
+              <h3>文献表格</h3>
+              <p id="statusText">可直接导入 PDF，系统会自动归纳或推荐项目名。</p>
+            </div>
+            <div class="search-wrap">
+              <i data-lucide="search"></i>
+              <input id="searchInput" type="search" placeholder="搜索标题、中文译名、关键词或文件名" />
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>项目</th>
+                  <th>标题</th>
+                  <th>中文标题</th>
+                  <th>日期</th>
+                  <th>关键词</th>
+                  <th>关键词译名</th>
+                  <th>匹配/推荐</th>
+                  <th>文件名</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="paperTableBody"></tbody>
+            </table>
+            <div class="empty-state" id="emptyState">
+              <i data-lucide="inbox"></i>
+              <p>当前视图还没有文献。</p>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <template id="projectTemplate">
+      <button class="project-item" type="button">
+        <span class="project-meta">
+          <span class="project-name"></span>
+          <span class="project-rules"></span>
+        </span>
+        <span class="project-count"></span>
+      </button>
+    </template>
+
+    <template id="paperRowTemplate">
+      <tr>
+        <td class="paper-project"></td>
+        <td class="paper-title"></td>
+        <td class="paper-translation"></td>
+        <td class="paper-date"></td>
+        <td class="paper-keywords"></td>
+        <td class="paper-keyword-translations"></td>
+        <td class="paper-match"></td>
+        <td class="paper-file"></td>
+        <td class="paper-actions">
+          <button class="icon-button translate-paper" type="button" title="翻译标题和关键词" aria-label="翻译标题和关键词">
+            <i data-lucide="languages"></i>
+          </button>
+          <button class="icon-button create-project" type="button" title="按推荐创建项目" aria-label="按推荐创建项目">
+            <i data-lucide="folder-plus"></i>
+          </button>
+          <button class="icon-button remove-paper" type="button" title="删除文献" aria-label="删除文献">
+            <i data-lucide="x"></i>
+          </button>
+        </td>
+      </tr>
+    </template>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
